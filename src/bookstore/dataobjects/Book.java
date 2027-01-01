@@ -1,12 +1,9 @@
 package bookstore.dataobjects;
 
 import bookstore.dataobjects.annotations.DBEntity;
-import bookstore.dataobjects.annotations.DBFKEntity;
 import bookstore.dataobjects.annotations.DBFKEntityList;
 import bookstore.dataobjects.annotations.DBField;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.Vector;
 
 
@@ -39,6 +36,10 @@ public class Book extends DBObject{
 
     public Vector<Keyword> getKeywords() {
         return keywords;
+    }
+
+    public void setKeywords(Vector<Keyword> keywords) {
+        this.keywords = keywords;
     }
 
     @DBFKEntityList(foreignType = Keyword.class)

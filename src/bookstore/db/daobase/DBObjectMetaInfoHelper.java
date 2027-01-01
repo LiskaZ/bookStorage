@@ -266,22 +266,14 @@ public class DBObjectMetaInfoHelper<T> {
 
     public Field getForeignKeyField(DBObject i)
     {
-        for(Field f: i.getClass().getDeclaredFields())
-        {
-            if(f.getType() == type.getClass())
-            {
-                return f;
-            }
-        }
-
-        return null;
+        return getForeignKeyField(i.getClass());
     }
 
-    public Field getForeignKeyFieldLocal(DBObject i)
+    public Field getForeignKeyField(Class<?> foreignType)
     {
-        for(Field f: type.getClass().getDeclaredFields())
+        for(Field f: foreignType.getDeclaredFields())
         {
-            if(f.getType() ==  i.getClass())
+            if(f.getType() == type.getClass())
             {
                 return f;
             }

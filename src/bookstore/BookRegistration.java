@@ -3,7 +3,6 @@ package bookstore;
 import bookstore.dataobjects.Book;
 import bookstore.dataobjects.Keyword;
 import bookstore.db.BookDAO;
-import bookstore.db.DBConnection;
 import bookstore.isbn.ISBNBook;
 import bookstore.isbn.OpenLibraryJSONQuery;
 import bookstore.starrating.StarRating;
@@ -46,9 +45,10 @@ public class BookRegistration implements ActionListener {
 
     private JButton isbnQuery;
 
-    private final DBConnection db;
     private final BookOverview bo;
     private final BookSearch bs;
+    /** The book being edited, or null if the form adds a new book. */
+    private final Book bookToEdit;
 
     private final String[] languages
             = { "select language", "german", "english" };
@@ -56,9 +56,34 @@ public class BookRegistration implements ActionListener {
             = { "select type", "intimate", "great ones", "better ones", "funny or magic" };
 
     public BookRegistration(BookOverview bo, BookSearch bs) {
-        this.db = new DBConnection();
+        this(bo, bs, null);
+    }
+
+    private BookRegistration(BookOverview bo, BookSearch bs, Book bookToEdit) {
         this.bo = bo;
         this.bs = bs;
+        this.bookToEdit = bookToEdit;
+    }
+
+    /** Opens the form in a dialog, filled with the data of the given book. */
+    public static void showEditDialog(int bookId, BookOverview bo, BookSearch bs) {
+        Book book = new BookDAO().load(bookId);
+        if (book == null) {
+            JOptionPane.showMessageDialog(bo, "The book could not be loaded.",
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        BookRegistration form = new BookRegistration(bo, bs, book);
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(bo), "Edit Book",
+                Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialog.add(form.createBookRegistration("Edit Book"));
+        form.resetForm();
+        dialog.pack();
+        dialog.setSize(Math.max(dialog.getWidth(), 600), dialog.getHeight());
+        dialog.setLocationRelativeTo(bo);
+        dialog.setVisible(true);
     }
 
     public JComponent createBookRegistration(String text) {
@@ -73,11 +98,11 @@ public class BookRegistration implements ActionListener {
         JPanel actionPanel = new JPanel();
         actionPanel.setLayout(new FlowLayout());
 
-        this.sub = createButton("Submit");
+        this.sub = createButton(bookToEdit == null ? "Submit" : "Save");
         sub.addActionListener(e -> actionPerformed(e));
 
         this.reset = createButton("Reset");
-        reset.addActionListener(e -> cleanForm());
+        reset.addActionListener(e -> resetForm());
 
         this.isbnQuery = createButton("Load From ISBN");
         isbnQuery.addActionListener(e -> loadDataFromISBN());
@@ -188,16 +213,22 @@ public class BookRegistration implements ActionListener {
             & verifyIndex(ttype)
             & verifyIndex(tlanguage)) {
 
-            Book newBook = addBookToDatabase();
-            if (newBook == null) {
+            Book savedBook = saveBookToDatabase();
+            if (savedBook == null) {
                 JOptionPane.showMessageDialog(null,
-                        String.format("Book %s could not be saved. Nothing was added to the database.", ttitle.getText()),
+                        String.format("Book %s could not be saved. The database was not changed.", ttitle.getText()),
                         "Database Error",
                         JOptionPane.ERROR_MESSAGE);
                 return;
             }
-            addBookToOverview(newBook);
             bs.updateSearchSuggestions();
+            if (bookToEdit != null) {
+                bo.updateBook(savedBook);
+                bs.refreshResults();
+                SwingUtilities.getWindowAncestor(sub).dispose();
+                return;
+            }
+            addBookToOverview(savedBook);
             JOptionPane.showMessageDialog(null, String.format("Book %s added to database.", ttitle.getText()));
             cleanForm();
 
@@ -207,12 +238,12 @@ public class BookRegistration implements ActionListener {
     }
 
     private void addBookToOverview(Book book) {
-        Object [] bookRow = new Object[]{book.getID(), tauthor.getText(), ttitle.getText(), BookUtil.getType(ttype.getSelectedIndex()), trating.getStar(), book.getID()};
+        Object [] bookRow = new Object[]{book.getID(), tauthor.getText(), ttitle.getText(), BookUtil.getType(ttype.getSelectedIndex()), trating.getStar(), book.getID(), book.getID()};
         bo.addBook(bookRow);
     }
 
     /** Returns the stored book, or null if it could not be saved. */
-    private Book addBookToDatabase() {
+    private Book saveBookToDatabase() {
         ArrayList<Keyword> keywordList = new ArrayList();
         if (getKey(tkey1) != null && !keywordList.contains(getKey(tkey1))) {
             keywordList.add(getKey(tkey1));
@@ -245,6 +276,9 @@ public class BookRegistration implements ActionListener {
                 tlanguage.getSelectedIndex(),
                 new Vector<>(keywordList)
                 );
+        if (bookToEdit != null) {
+            book.setID(bookToEdit.getID()); // with an ID the book is updated instead of inserted
+        }
 
         return bookstore.store(book) ? book : null;
     }
@@ -288,6 +322,29 @@ public class BookRegistration implements ActionListener {
         }
     }
 
+    /** Empties the form, or restores the saved values if a book is being edited. */
+    private void resetForm() {
+        cleanForm();
+        if (bookToEdit != null) {
+            fillForm(bookToEdit);
+        }
+    }
+
+    private void fillForm(Book book) {
+        tauthor.setText(book.getAuthor());
+        ttitle.setText(book.getTitle());
+        tdescription.setText(book.getDescription());
+        tlanguage.setSelectedIndex(book.getLanguage());
+        ttype.setSelectedIndex(book.getType());
+        if (book.getRating() > 0) { // setStar(0) would select all five stars
+            trating.setStar(book.getRating());
+        }
+        JTextField[] keywordFields = { tkey1, tkey2, tkey3, tkey4, tkey5, tkey6, tkey7 };
+        for (int i = 0; i < keywordFields.length && i < book.getKeywords().size(); i++) {
+            keywordFields[i].setText(book.getKeywords().get(i).getKeyword());
+        }
+    }
+
     private void cleanForm() {
         String def = "";
         tauthor.setText(def);
@@ -317,18 +374,19 @@ public class BookRegistration implements ActionListener {
 
     private void loadDataFromISBN(String isbn) {
         if(isValidISBN(isbn)){
-            executeLoadDataInOwnThread(isbn);
+            executeLoadDataInOwnThread(isbn.toUpperCase());
         }
         else {
             JOptionPane.showMessageDialog(tisbn,
-                    "A valid ISBN consists only of numbers and is either 10 or 13 chars long",
+                    "A valid ISBN has either 10 or 13 digits. The last of 10 digits may also be an X.",
                     "ISBN Error",
                     JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private boolean isValidISBN(String isbn){
-        return isbn.matches("[0-9]{10}") || isbn.matches("[0-9]{13}");
+        // the last character of an ISBN-10 is a check digit, where X stands for 10
+        return isbn.matches("[0-9]{9}[0-9Xx]") || isbn.matches("[0-9]{13}");
     }
 
     private void executeLoadDataInOwnThread(String isbn)

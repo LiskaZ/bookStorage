@@ -20,6 +20,10 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.Vector;
@@ -28,6 +32,8 @@ import static bookstore.util.BookStoreComponents.*;
 
 public class BookSearch extends JPanel {
     Vector<Book> booksByKeyword = null;
+    /** The keyword of the results currently shown, or null if nothing was searched yet. */
+    private String lastSearchedKeyword = null;
 
     private final JButton searchBtn = new JButton("Search");
     private final JTextField searchable = createTextField();
@@ -63,6 +69,28 @@ public class BookSearch extends JPanel {
     }
 
     private void addSearch() {
+        searchable.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (!suggestionsPopup.isVisible()) {
+                    return;
+                }
+                if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    suggestionsPopup.setVisible(false);
+                } else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
+                    selectFirstSuggestion();
+                    e.consume(); // otherwise the popup handles the same key press again and skips a suggestion
+                }
+            }
+        });
+        searchable.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (!suggestionsPopup.isFocusable()) { // if it is focusable, the popup itself got the focus
+                    suggestionsPopup.setVisible(false);
+                }
+            }
+        });
         searchable.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -79,27 +107,58 @@ public class BookSearch extends JPanel {
                 updateWordCompletion();
             }
         });
-        searchBtn.addActionListener(e -> {
-            BookDAO bookDAO = new BookDAO();
-            while(tableModel.getRowCount() > 0)
-            {
-                tableModel.removeRow(0);
+        searchBtn.addActionListener(e -> showBooksFor(searchable.getText()));
+    }
+
+    private void showBooksFor(String keyword) {
+        BookDAO bookDAO = new BookDAO();
+        while(tableModel.getRowCount() > 0)
+        {
+            tableModel.removeRow(0);
+        }
+        bookDetailsPanel.removeAll();
+        bookDetailsPanel.revalidate();
+        bookDetailsPanel.repaint();
+        this.lastSearchedKeyword = keyword;
+        this.booksByKeyword = bookDAO.findBooksByKeyword(keyword);
+        for (Book book : booksByKeyword) {
+            Object [] bookRow = new Object[]{book.getID(), book.getAuthor(), book.getTitle(), BookUtil.getType(book.getType()), book.getRating()};
+            tableModel.addRow(bookRow);
+        }
+    }
+
+    /** Repeats the last search after a book was changed or deleted and keeps the selected book, if it is still found. */
+    public void refreshResults() {
+        if (lastSearchedKeyword == null) {
+            return;
+        }
+
+        int selectedRow = bookTable.getSelectedRow();
+        Object selectedId = selectedRow >= 0 ? tableModel.getValueAt(selectedRow, 0) : null;
+        showBooksFor(lastSearchedKeyword);
+        for (int row = 0; row < tableModel.getRowCount(); row++) {
+            if (tableModel.getValueAt(row, 0).equals(selectedId)) {
+                bookTable.setRowSelectionInterval(row, row);
             }
-            bookDetailsPanel.removeAll();
-            bookDetailsPanel.revalidate();
-            bookDetailsPanel.repaint();
-            this.booksByKeyword = bookDAO.findBooksByKeyword(searchable.getText());
-            for (Book book : booksByKeyword) {
-                Object [] bookRow = new Object[]{book.getID(), book.getAuthor(), book.getTitle(), BookUtil.getType(book.getType()), book.getRating()};
-                tableModel.addRow(bookRow);
-            }
-        });
+        }
+    }
+
+    /** Gives the focus to the popup, so that a suggestion can be chosen with the arrow keys and Enter. */
+    private void selectFirstSuggestion() {
+        suggestionsPopup.setVisible(false);
+        suggestionsPopup.setFocusable(true);
+        suggestionsPopup.show(searchable, 0, searchable.getHeight());
+        MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{
+                suggestionsPopup, (JMenuItem) suggestionsPopup.getComponent(0)});
     }
 
     private void updateWordCompletion() {
         String input = searchable.getText().toLowerCase(); // Convert input to lowercase for case-insensitive matching
 
-        // Clear existing suggestions
+        // Clear existing suggestions. Hidden first, because an open popup does not adapt its size to new entries
+        suggestionsPopup.setVisible(false);
+        // otherwise the popup takes the focus and typing stops after every letter
+        suggestionsPopup.setFocusable(false);
         suggestionsPopup.removeAll();
 
         // Add matching words from the word list to the popup

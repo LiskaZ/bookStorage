@@ -6,10 +6,7 @@ import bookstore.dataobjects.Book;
 import bookstore.dataobjects.Keyword;
 import bookstore.db.daobase.AbstractDAO;
 import bookstore.db.daobase.IDAO;
-import org.apache.poi.ss.formula.functions.T;
 
-import javax.swing.*;
-import java.security.Key;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -25,6 +22,23 @@ public class BookDAO extends AbstractDAO<Book> implements IDAO<Book> {
 
     public BookDAO() {
         super(new Book());
+    }
+
+    /** Loads the book including its keywords. Returns null if it does not exist or could not be read. */
+    @Override
+    public Book load(int id) {
+        Book book = super.load(id);
+        if (book != null) {
+            try {
+                book.setKeywords(new KeywordDAO().loadForBook(id));
+            } catch (SQLException e) {
+                // without its keywords the book must not be edited, saving it would delete them
+                e.printStackTrace();
+                return null;
+            }
+        }
+
+        return book;
     }
 
     /** Finds all books with the given keyword, ignoring upper and lower case. */
@@ -58,6 +72,10 @@ public class BookDAO extends AbstractDAO<Book> implements IDAO<Book> {
         return searchedBooks;
     }
 
+    /**
+     * Inserts a new book, or updates it if it already has an ID. On update the links to keywords
+     * are replaced by the keywords of the given book.
+     */
     @Override
     public boolean store(Book obj)
     {
@@ -80,11 +98,18 @@ public class BookDAO extends AbstractDAO<Book> implements IDAO<Book> {
         DBConnection c = MainProgram.getDBConnection();
         return inTransaction(() -> super.remove(id)
                 && c.deleteQuery("DELETE FROM books_keywords WHERE fkbooks NOT IN (SELECT id FROM books)")
-                && c.deleteQuery("DELETE FROM keywords WHERE id NOT IN (SELECT fkkeywords FROM books_keywords)"));
+                && deleteUnusedKeywords());
+    }
+
+    private boolean deleteUnusedKeywords()
+    {
+        return MainProgram.getDBConnection().deleteQuery(
+                "DELETE FROM keywords WHERE id NOT IN (SELECT fkkeywords FROM books_keywords)");
     }
 
     private boolean storeBookWithKeywords(Book obj)
     {
+        boolean isUpdate = obj.getID() != DBConnection.INVALID_ID;
         KeywordDAO keywordDAO = new KeywordDAO();
         for (Keyword keyword : obj.getKeywords()) {
             if (!keywordDAO.store(keyword)) {
@@ -93,6 +118,10 @@ public class BookDAO extends AbstractDAO<Book> implements IDAO<Book> {
         }
 
         boolean result = super.store(obj);
+        if (result && isUpdate) {
+            result = MainProgram.getDBConnection().deleteQuery(
+                    "DELETE FROM books_keywords WHERE fkbooks = " + obj.getID());
+        }
 
         Set<Integer> linkedKeywordIds = new HashSet<>();
         Iterator<Keyword> iter = obj.getKeywords().iterator();
@@ -106,6 +135,10 @@ public class BookDAO extends AbstractDAO<Book> implements IDAO<Book> {
             }
             String sql = "INSERT INTO books_keywords VALUES(" + obj.getID() + ", " + kw.getID() + ");";
             result = c.query(sql);
+        }
+
+        if (result && isUpdate) {
+            result = deleteUnusedKeywords();
         }
 
         return result;

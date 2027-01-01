@@ -88,11 +88,6 @@ public class DBConnection {
         return DBConnection.connecter.connect();
     }
 
-    public static boolean isIdValid(int id)
-    {
-        return INVALID_ID != id;
-    }
-
     private int lastInsertId()
     {
         try {
@@ -107,11 +102,6 @@ public class DBConnection {
         }
 
         return DBConnection.INVALID_ID;
-    }
-
-    public boolean close()
-    {
-        return connecter.disconnect();
     }
 
     private String sanitizeQuery(String s)

@@ -31,7 +31,11 @@ public class MainProgram extends JPanel {
 
         BookSearch bs = new BookSearch();
         // deleting a book can also delete keywords, so the suggestions have to be reloaded
-        bo.setOnBookRemoved(bs::updateSearchSuggestions);
+        bo.setOnBookRemoved(() -> {
+            bs.updateSearchSuggestions();
+            bs.refreshResults();
+        });
+        bo.setOnEditBook(bookId -> BookRegistration.showEditDialog(bookId, bo, bs));
         tabbedPane.addTab("Search Books", icon, bs,
                 "Search books in database");
         tabbedPane.setMnemonicAt(1, KeyEvent.VK_2);
@@ -46,16 +50,6 @@ public class MainProgram extends JPanel {
         add(tabbedPane);
 
         tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
-    }
-
-    protected JComponent makeTextPanel(String text) {
-        JPanel panel = new JPanel(false);
-        JLabel filler = new JLabel(text);
-        filler.setHorizontalAlignment(JLabel.CENTER);
-        filler.setFont(new Font("TimesRoman", Font.BOLD, 20));
-        panel.setLayout(new GridLayout(1, 1));
-        panel.add(filler);
-        return panel;
     }
 
     /** Returns an ImageIcon, or null if the path was invalid. */

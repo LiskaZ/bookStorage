@@ -1,7 +1,6 @@
 package bookstore;
 
 import bookstore.db.BookDAO;
-import bookstore.db.DBConnection;
 
 import javax.swing.*;
 import java.awt.*;
@@ -31,7 +30,6 @@ class ButtonEditor extends DefaultCellEditor {
                 getCellEditorValue();
             }
         });
-        DBConnection db = new DBConnection();
         bo = bookOverview;
     }
 
@@ -44,7 +42,6 @@ class ButtonEditor extends DefaultCellEditor {
             button.setForeground(table.getForeground());
             button.setBackground(table.getBackground());
         }
-        String bookTitle = table.getValueAt(row, column - 4).toString();
         bookID = (value == null) ? "" : value.toString();
         bookRow = row;
         button.setText("x");

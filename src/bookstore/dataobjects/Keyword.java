@@ -2,10 +2,7 @@ package bookstore.dataobjects;
 
 
 import bookstore.dataobjects.annotations.DBEntity;
-import bookstore.dataobjects.annotations.DBFKEntity;
 import bookstore.dataobjects.annotations.DBField;
-
-import java.awt.*;
 
 @DBEntity(tableName = "Keywords")
 public class Keyword extends DBObject{

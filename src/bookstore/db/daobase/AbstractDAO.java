@@ -2,14 +2,12 @@ package bookstore.db.daobase;
 
 import bookstore.MainProgram;
 import bookstore.dataobjects.DBObject;
-import bookstore.dataobjects.Keyword;
 import bookstore.dataobjects.annotations.DBFKEntity;
 import bookstore.dataobjects.annotations.DBFKEntityList;
 import bookstore.dataobjects.annotations.DBField;
 import bookstore.dataobjects.annotations.DBPrimaryKey;
 import bookstore.db.DBConnection;
 
-import java.awt.*;
 import java.lang.reflect.Field;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -61,10 +59,6 @@ public abstract class AbstractDAO<T extends DBObject> implements IDAO<T>{
         var res = loadInternal(id, LAZY);
         return res.isEmpty() ? null : res.firstElement();
     }
-    @Override
-    public Vector<T> loadAllLazy(){
-        return loadInternal(DBConnection.INVALID_ID, LAZY);
-    }
 
     public Vector<T> loadAllLazyFor(Class<? extends DBObject> clazz, int id)
     {
@@ -103,7 +97,9 @@ public abstract class AbstractDAO<T extends DBObject> implements IDAO<T>{
         boolean res = true;
         for (Field f : infoHelper.getAnnotationFields(DBFKEntityList.class)) {
             f.setAccessible(true);
-            if (f.getType() == Vector.class) {
+            Class<?> foreignType = f.getAnnotation(DBFKEntityList.class).foreignType();
+            // entities without a foreign key to obj (e.g. keywords of a book) are shared, so they are not deleted
+            if (f.getType() == Vector.class && infoHelper.getForeignKeyField(foreignType) != null) {
                 String sql = queryCreator.createDeleteFKListQuery(f, obj);
 
                 DBConnection c = MainProgram.getDBConnection();
@@ -130,26 +126,6 @@ public abstract class AbstractDAO<T extends DBObject> implements IDAO<T>{
         }
 
         return false;
-    }
-
-    public Vector<T> find(T searchParam) {
-        Vector<T> v = new Vector<>();
-        DBConnection c = MainProgram.getDBConnection();
-
-        try {
-            ResultSet res = c.selectQuery(queryCreator.createFindQuery(searchParam));
-            while (res.next()) {
-                T instance = (T) infoHelper.createInstance();
-                if(instance != null && readFromResultSet(res, instance, true))
-                {
-                    v.add(instance);
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
-        return v;
     }
 
     protected Vector<T> loadInternal(int id, boolean eager) {
@@ -317,16 +293,6 @@ public abstract class AbstractDAO<T extends DBObject> implements IDAO<T>{
             }
             dao.store(childObjectToStore);
         }
-    }
-
-    protected boolean hasPK()
-    {
-        return infoHelper.hasPK();
-    }
-
-    protected String getPKColName()
-    {
-        return infoHelper.getPKColName();
     }
 
 }

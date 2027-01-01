@@ -6,7 +6,6 @@ import bookstore.dataobjects.annotations.DBFKEntity;
 import bookstore.dataobjects.annotations.DBFKEntityList;
 import bookstore.db.DBConnection;
 
-import java.awt.*;
 import java.lang.reflect.Field;
 import java.util.Vector;
 
@@ -46,10 +45,6 @@ public class DBQueryCreator<T> {
     public String createDeleteQuery(int id) {
         return "DELETE FROM " + infoHelper.getDbTableName() +
                 " WHERE " + infoHelper.getPKColName() + " = " + escapeInt(id);
-    }
-
-    public String createFindQuery(T searchParam) {
-        return "SELECT FROM " + infoHelper.getDbTableName() + " WHERE keyword = " + searchParam.toString();
     }
 
     private String getColumnStringNonNullFields(T obj) {
@@ -156,7 +151,7 @@ public class DBQueryCreator<T> {
             sql = normalizeQuery(sql);
             sql += ") AND ";
 
-            Field fkField = infoHelper.getForeignKeyField(vec.elementAt(0));
+            Field fkField = infoHelper.getForeignKeyField(foreignType);
             sql += fkField.getAnnotation(DBFKEntity.class).name() + " = " + ((DBObject)obj).getID();
 
         } catch (IllegalAccessException e) {

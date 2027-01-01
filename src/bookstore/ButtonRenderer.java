@@ -6,7 +6,10 @@ import java.awt.*;
 
 class ButtonRenderer extends JButton implements TableCellRenderer {
 
-    public ButtonRenderer() {
+    private final String text;
+
+    public ButtonRenderer(String text) {
+        this.text = text;
         setOpaque(true);
     }
 
@@ -19,7 +22,7 @@ class ButtonRenderer extends JButton implements TableCellRenderer {
             setForeground(table.getForeground());
             setBackground(UIManager.getColor("Button.background"));
         }
-        setText("x");
+        setText(text);
         return this;
     }
 }

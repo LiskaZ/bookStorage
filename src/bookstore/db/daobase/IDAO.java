@@ -15,7 +15,6 @@ public interface IDAO<T extends DBObject> {
     public Vector<T> loadAllFor(Class<? extends DBObject> clazz, int id);
 
     public T loadLazy(int id);
-    public Vector<T> loadAllLazy();
     public Vector<T> loadAllLazyFor(Class<? extends DBObject> clazz, int id);
 
     public boolean store(T obj);
