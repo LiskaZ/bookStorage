@@ -135,7 +135,8 @@ public class DBQueryCreator<T> {
     }
 
     private String escapeString(String s) {
-        return SINGLE_QUOTE + s + SINGLE_QUOTE;
+        // a single quote inside an SQL string has to be doubled
+        return SINGLE_QUOTE + s.replace("'", "''") + SINGLE_QUOTE;
     }
 
     private String escapeInt(int integer){

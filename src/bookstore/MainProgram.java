@@ -30,6 +30,8 @@ public class MainProgram extends JPanel {
         bo.setPreferredSize(new Dimension(700, 700));
 
         BookSearch bs = new BookSearch();
+        // deleting a book can also delete keywords, so the suggestions have to be reloaded
+        bo.setOnBookRemoved(bs::updateSearchSuggestions);
         tabbedPane.addTab("Search Books", icon, bs,
                 "Search books in database");
         tabbedPane.setMnemonicAt(1, KeyEvent.VK_2);

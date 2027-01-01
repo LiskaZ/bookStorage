@@ -28,6 +28,7 @@ public class BookOverview extends JPanel {
     };
     JTable bookOverview = new JTable(tableModel);
     private boolean[] columnSortAscending;
+    private Runnable onBookRemoved = () -> {};
 
     public BookOverview() {
         super();
@@ -115,6 +116,11 @@ public class BookOverview extends JPanel {
         DefaultTableModel model = (DefaultTableModel) bookOverview.getModel();
         // bookRow is the row as displayed; after sorting it differs from the row in the model
         model.removeRow(bookOverview.convertRowIndexToModel(bookRow));
+        onBookRemoved.run();
+    }
+
+    public void setOnBookRemoved(Runnable onBookRemoved) {
+        this.onBookRemoved = onBookRemoved;
     }
 
     private Object[][] getBooks() {

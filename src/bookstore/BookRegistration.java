@@ -4,7 +4,6 @@ import bookstore.dataobjects.Book;
 import bookstore.dataobjects.Keyword;
 import bookstore.db.BookDAO;
 import bookstore.db.DBConnection;
-import bookstore.db.KeywordDAO;
 import bookstore.isbn.ISBNBook;
 import bookstore.isbn.OpenLibraryJSONQuery;
 import bookstore.starrating.StarRating;
@@ -190,6 +189,13 @@ public class BookRegistration implements ActionListener {
             & verifyIndex(tlanguage)) {
 
             Book newBook = addBookToDatabase();
+            if (newBook == null) {
+                JOptionPane.showMessageDialog(null,
+                        String.format("Book %s could not be saved. Nothing was added to the database.", ttitle.getText()),
+                        "Database Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             addBookToOverview(newBook);
             bs.updateSearchSuggestions();
             JOptionPane.showMessageDialog(null, String.format("Book %s added to database.", ttitle.getText()));
@@ -205,6 +211,7 @@ public class BookRegistration implements ActionListener {
         bo.addBook(bookRow);
     }
 
+    /** Returns the stored book, or null if it could not be saved. */
     private Book addBookToDatabase() {
         ArrayList<Keyword> keywordList = new ArrayList();
         if (getKey(tkey1) != null && !keywordList.contains(getKey(tkey1))) {
@@ -238,17 +245,13 @@ public class BookRegistration implements ActionListener {
                 tlanguage.getSelectedIndex(),
                 new Vector<>(keywordList)
                 );
-        bookstore.store(book);
 
-        return book;
+        return bookstore.store(book) ? book : null;
     }
 
     private Keyword getKey(JTextField tkey) {
         if (!tkey.getText().isEmpty()) {
-            KeywordDAO keywordDAO = new KeywordDAO();
-            Keyword keyword = new Keyword(tkey.getText());
-            keywordDAO.store(keyword);
-            return keyword;
+            return new Keyword(tkey.getText());
         } else {
             return null;
         }

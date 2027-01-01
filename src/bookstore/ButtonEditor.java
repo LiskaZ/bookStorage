@@ -56,10 +56,15 @@ class ButtonEditor extends DefaultCellEditor {
     public Object getCellEditorValue() {
         if (isPushed) {
             BookDAO bookstore = new BookDAO();
-            bookstore.remove(parseInt(bookID));
+            boolean removed = bookstore.remove(parseInt(bookID));
             String title = bo.bookOverview.getValueAt(bookRow, 2).toString();
-            bo.removeBook(bookRow);
-            JOptionPane.showMessageDialog(button, title + " removed");
+            if (removed) {
+                bo.removeBook(bookRow);
+                JOptionPane.showMessageDialog(button, title + " removed");
+            } else {
+                JOptionPane.showMessageDialog(button, title + " could not be removed.",
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
         isPushed = false;
         return new String(bookID);
