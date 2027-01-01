@@ -182,13 +182,7 @@ public class BookSearch extends JPanel {
         searchPanel.add(searchable);
         searchPanel.add(searchBtn);
         JButton exportButton = new JButton("Export to Excel");
-        exportButton.addActionListener(e -> {
-            try {
-                exportSelectedBooksToExcel();
-            } catch (FileNotFoundException ex) {
-                ex.printStackTrace();
-            }
-        });
+        exportButton.addActionListener(e -> exportSelectedBooksToExcel());
         searchPanel.add(exportButton);
 
         return searchPanel;
@@ -207,7 +201,12 @@ public class BookSearch extends JPanel {
         return contentPanel;
     }
 
-    private void exportSelectedBooksToExcel() throws FileNotFoundException {
+    private void exportSelectedBooksToExcel() {
+        if (booksByKeyword == null || booksByKeyword.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "There are no books to export. Please search for books first.");
+            return;
+        }
+
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setDialogTitle("Create Excel file");
         fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -224,12 +223,20 @@ public class BookSearch extends JPanel {
             if (!excelFilePath.endsWith(".xlsx")) {
                 excelFilePath+=  ".xlsx";
             }
-            writeBooksToExcel(excelFilePath);
-            JOptionPane.showMessageDialog(this, "Excel file saved successfully to: " + excelFilePath);
+            try {
+                writeBooksToExcel(excelFilePath);
+                JOptionPane.showMessageDialog(this, "Excel file saved successfully to: " + excelFilePath);
+            } catch (IOException e) {
+                e.printStackTrace();
+                JOptionPane.showMessageDialog(this,
+                        "The Excel file could not be saved. If it is open in Excel, please close it and try again.\n" + e.getMessage(),
+                        "Export Error",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 
-    private void writeBooksToExcel( String filePath) throws FileNotFoundException {
+    private void writeBooksToExcel(String filePath) throws IOException {
         Workbook workbook = new XSSFWorkbook();
         Sheet sheet = workbook.createSheet("Books");
 
@@ -245,8 +252,8 @@ public class BookSearch extends JPanel {
         for (int i = 0; i < this.booksByKeyword.size(); i++) {
             Row row = sheet.createRow(i + 1);
             Book book = this.booksByKeyword.get(i);
-            row.createCell(0).setCellValue(book.getTitle());
-            row.createCell(1).setCellValue(book.getAuthor());
+            row.createCell(0).setCellValue(book.getAuthor());
+            row.createCell(1).setCellValue(book.getTitle());
             row.createCell(2).setCellValue(book.getDescription());
             row.createCell(3).setCellValue(BookUtil.getLanguage(book.getLanguage()));
             row.createCell(4).setCellValue(BookUtil.getType(book.getType()));
@@ -257,15 +264,8 @@ public class BookSearch extends JPanel {
         // Write the workbook to the file
         try (FileOutputStream outputStream = new FileOutputStream(filePath)) {
             workbook.write(outputStream);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        // Close the workbook
-        try {
+        } finally {
             workbook.close();
-        } catch (IOException e) {
-            e.printStackTrace();
         }
     }
 }

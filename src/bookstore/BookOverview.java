@@ -113,7 +113,8 @@ public class BookOverview extends JPanel {
 
     public void removeBook(int bookRow) {
         DefaultTableModel model = (DefaultTableModel) bookOverview.getModel();
-        model.removeRow(bookRow);
+        // bookRow is the row as displayed; after sorting it differs from the row in the model
+        model.removeRow(bookOverview.convertRowIndexToModel(bookRow));
     }
 
     private Object[][] getBooks() {
